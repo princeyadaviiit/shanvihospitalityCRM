@@ -121,6 +121,8 @@ export default function ItineraryBuilderModal({
   const [adultsCount, setAdultsCount] = useState<number>(2);
   const [childrenCount, setChildrenCount] = useState<number>(0);
   const [childrenAges, setChildrenAges] = useState<string>('');
+  const [tripStyle, setTripStyle] = useState<string>('');
+  const [templateId, setTemplateId] = useState<string>('');
   const [markup, setMarkup] = useState<number>(5000);
   const [currency, setCurrency] = useState('INR');
   const [inclusions, setInclusions] = useState<string[]>(DEFAULT_INCLUSIONS);
@@ -147,6 +149,8 @@ export default function ItineraryBuilderModal({
         setAdultsCount(itin.adultsCount || 2);
         setChildrenCount(itin.childrenCount || 0);
         setChildrenAges(itin.childrenAges || '');
+        setTripStyle((itin as any).tripStyle || '');
+        setTemplateId((itin as any).templateId || '');
         setMarkup(itin.markup || 0);
         setCurrency(itin.currency || 'INR');
 
@@ -335,6 +339,8 @@ export default function ItineraryBuilderModal({
         adultsCount: Number(adultsCount) || 0,
         childrenCount: Number(childrenCount) || 0,
         childrenAges: childrenAges.trim() || null,
+        tripStyle: tripStyle || null,
+        templateId: templateId || null,
         markup: Number(markup) || 0,
         currency: currency || 'INR',
         inclusions: inclusions.length > 0 ? JSON.stringify(inclusions) : null,
@@ -680,6 +686,48 @@ export default function ItineraryBuilderModal({
                       placeholder="e.g. 12y, 3y"
                       className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-700"
                     />
+                  </div>
+                </div>
+
+                {/* Template Selection */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                  <div>
+                    <label className="block text-2xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      Trip Style (Optional)
+                    </label>
+                    <select
+                      value={tripStyle}
+                      onChange={(e) => setTripStyle(e.target.value)}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-700"
+                    >
+                      <option value="">Auto-detect from itinerary</option>
+                      <option value="honeymoon">Honeymoon</option>
+                      <option value="family">Family Holiday</option>
+                      <option value="business">Business Travel</option>
+                      <option value="school-group">School / Group Trip</option>
+                      <option value="road-trip">Road Trip</option>
+                      <option value="visa">Visa Application</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-2xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      Document Template (Optional)
+                    </label>
+                    <select
+                      value={templateId}
+                      onChange={(e) => setTemplateId(e.target.value)}
+                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-700"
+                    >
+                      <option value="">Auto-select based on trip style</option>
+                      <option value="classic">Classic - Balanced day-by-day</option>
+                      <option value="honeymoon">Honeymoon - Romantic & relaxed</option>
+                      <option value="family">Family Holiday - Child-friendly pacing</option>
+                      <option value="business">Business Travel - Compact & time-focused</option>
+                      <option value="school-group">School/Group - Safety emphasis</option>
+                      <option value="road-trip">Road Trip - Vehicle & routes</option>
+                      <option value="visa">Visa Application - Formal, no pricing</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -1093,6 +1141,36 @@ export default function ItineraryBuilderModal({
 
           {userRole !== 'accounts' && (
             <div className="flex items-center gap-2">
+              {itineraryId && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `/api/itineraries/${itineraryId}/export?format=pdf${templateId ? `&template=${templateId}` : ''}`;
+                      window.open(url, '_blank');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `/api/itineraries/${itineraryId}/export?format=docx${templateId ? `&template=${templateId}` : ''}`;
+                      window.open(url, '_blank');
+                    }}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Download DOCX
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 disabled={saving}

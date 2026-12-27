@@ -43,6 +43,8 @@ const saveItinerarySchema = z.object({
   adultsCount: z.number().int().min(0).optional().nullable(),
   childrenCount: z.number().int().min(0).optional().nullable(),
   childrenAges: z.string().optional().nullable(),
+  tripStyle: z.string().optional().nullable(),
+  templateId: z.string().optional().nullable(),
   markup: z.number().min(0, 'Markup cannot be negative').default(0),
   currency: z.string().default('INR'),
   inclusions: z.string().optional().nullable(),
@@ -174,77 +176,83 @@ export async function POST(
     let savedItinerary;
 
     if (existingItinerary) {
-      // Clean up old days and line items
-      const existingDays = await prisma.itineraryDay.findMany({
-        where: { itineraryId: existingItinerary.id },
-      });
-      for (const d of existingDays) {
-        await prisma.itineraryLineItem.deleteMany({ where: { dayId: d.id } });
-      }
-      await prisma.itineraryDay.deleteMany({ where: { itineraryId: existingItinerary.id } });
+      // Wrap delete-and-recreate in a transaction to prevent data loss on failure
+      savedItinerary = await prisma.$transaction(async (tx) => {
+        // Clean up old days and line items
+        const existingDays = await tx.itineraryDay.findMany({
+          where: { itineraryId: existingItinerary.id },
+        });
+        for (const d of existingDays) {
+          await tx.itineraryLineItem.deleteMany({ where: { dayId: d.id } });
+        }
+        await tx.itineraryDay.deleteMany({ where: { itineraryId: existingItinerary.id } });
 
-      // Update itinerary parent record
-      await prisma.itinerary.update({
-        where: { id: existingItinerary.id },
-        data: {
-          title: validatedData.title,
-          destination: validatedData.destination,
-          startDate: validatedData.startDate ? new Date(validatedData.startDate) : null,
-          endDate: validatedData.endDate ? new Date(validatedData.endDate) : null,
-          adultsCount: validatedData.adultsCount || null,
-          childrenCount: validatedData.childrenCount || null,
-          childrenAges: validatedData.childrenAges || null,
-          markup: validatedData.markup,
-          totalCost,
-          finalPrice,
-          currency: validatedData.currency,
-          inclusions: validatedData.inclusions || null,
-          exclusions: validatedData.exclusions || null,
-        },
-      });
-
-      // Create new days and line items
-      for (const d of validatedData.days) {
-        await prisma.itineraryDay.create({
+        // Update itinerary parent record with template fields
+        await tx.itinerary.update({
+          where: { id: existingItinerary.id },
           data: {
-            itineraryId: existingItinerary.id,
-            dayNumber: d.dayNumber,
-            title: d.title,
-            description: d.description || null,
-            lineItems: {
-              create: d.lineItems.map((li) => ({
-                category: li.category,
-                description: li.description,
-                cost: li.cost,
-                hotelName: li.hotelName || null,
-                hotelStarRating: li.hotelStarRating || null,
-                mealPlan: li.mealPlan || null,
-                roomType: li.roomType || null,
-                checkInDate: li.checkInDate ? new Date(li.checkInDate) : null,
-                checkOutDate: li.checkOutDate ? new Date(li.checkOutDate) : null,
-                nightsCount: li.nightsCount || null,
-                vehicleType: li.vehicleType || null,
-                transferType: li.transferType || null,
-                startTime: li.startTime || null,
-                activityType: li.activityType || null,
-                paxCount: li.paxCount || null,
-              })),
-            },
+            title: validatedData.title,
+            destination: validatedData.destination,
+            startDate: validatedData.startDate ? new Date(validatedData.startDate) : null,
+            endDate: validatedData.endDate ? new Date(validatedData.endDate) : null,
+            adultsCount: validatedData.adultsCount || null,
+            childrenCount: validatedData.childrenCount || null,
+            childrenAges: validatedData.childrenAges || null,
+            tripStyle: validatedData.tripStyle || null,
+            templateId: validatedData.templateId || null,
+            markup: validatedData.markup,
+            totalCost,
+            finalPrice,
+            currency: validatedData.currency,
+            inclusions: validatedData.inclusions || null,
+            exclusions: validatedData.exclusions || null,
           },
         });
-      }
 
-      savedItinerary = await prisma.itinerary.findUnique({
-        where: { id: existingItinerary.id },
-        include: {
-          days: {
-            include: { lineItems: true },
+        // Create new days and line items
+        for (const d of validatedData.days) {
+          await tx.itineraryDay.create({
+            data: {
+              itineraryId: existingItinerary.id,
+              dayNumber: d.dayNumber,
+              title: d.title,
+              description: d.description || null,
+              lineItems: {
+                create: d.lineItems.map((li) => ({
+                  category: li.category,
+                  description: li.description,
+                  cost: li.cost,
+                  hotelName: li.hotelName || null,
+                  hotelStarRating: li.hotelStarRating || null,
+                  mealPlan: li.mealPlan || null,
+                  roomType: li.roomType || null,
+                  checkInDate: li.checkInDate ? new Date(li.checkInDate) : null,
+                  checkOutDate: li.checkOutDate ? new Date(li.checkOutDate) : null,
+                  nightsCount: li.nightsCount || null,
+                  vehicleType: li.vehicleType || null,
+                  transferType: li.transferType || null,
+                  startTime: li.startTime || null,
+                  activityType: li.activityType || null,
+                  paxCount: li.paxCount || null,
+                })),
+              },
+            },
+          });
+        }
+
+        // Return updated itinerary with relations
+        return await tx.itinerary.findUnique({
+          where: { id: existingItinerary.id },
+          include: {
+            days: {
+              include: { lineItems: true },
+            },
+            booking: true,
           },
-          booking: true,
-        },
+        });
       });
     } else {
-      // Create new itinerary with nested days and line items
+      // Create new itinerary with nested days and line items (including template fields)
       savedItinerary = await prisma.itinerary.create({
         data: {
           companyId,
@@ -256,6 +264,8 @@ export async function POST(
           adultsCount: validatedData.adultsCount || null,
           childrenCount: validatedData.childrenCount || null,
           childrenAges: validatedData.childrenAges || null,
+          tripStyle: validatedData.tripStyle || null,
+          templateId: validatedData.templateId || null,
           markup: validatedData.markup,
           totalCost,
           finalPrice,

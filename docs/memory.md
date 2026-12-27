@@ -230,4 +230,53 @@ Phase 5 (Calendar, Reports & WhatsApp Delivery) and Phase 6 (Hardening & Product
 - Fixed spacing where theme chips were removed
 - No TypeScript errors, build passes cleanly
 
+## Recent Changes (2026-12-26 to 2026-12-27)
+
+### Template-Based Itinerary Document Generation
+**What was implemented:**
+- 7 professionally designed templates (Classic, Honeymoon, Family, Business, School/Group, Road Trip, Visa)
+- Automatic template selection based on trip characteristics (children present → Family, honeymoon keywords → Honeymoon, high pax count → School/Group, etc.)
+- Multi-format document export (PDF via PDFKit, DOCX via docx package)
+- UI integration: Trip Style and Document Template dropdowns in itinerary builder, download buttons for PDF/DOCX
+- Database migration adds `trip_style` and `template_id` fields to `itineraries` table (nullable, backward compatible)
+
+**Critical privacy fix:**
+- **OLD BEHAVIOR (VIOLATED PRIVACY):** PDF exports showed internal cost breakdown: "Base Cost: INR 50,000 + Service Fee: INR 10,000 = Total: INR 60,000"
+- **NEW BEHAVIOR (PRIVACY COMPLIANT):** Exports show only package price: "Package Price: INR 60,000"
+- No `totalCost` or `markup` exposed in any client-facing document
+
+**Technical details:**
+- Template system: `lib/itinerary-templates/` (selector logic, 7 template configs, type definitions)
+- Document generation: `lib/itinerary-document/` (builder, PDF renderer, DOCX renderer)
+- API updated: `/api/itineraries/[id]/export` supports `?format=pdf|docx&template=<id>` query params
+- Save route transactionalized: Delete-and-recreate wrapped in Prisma transaction to prevent data loss on failure
+- Priority system: Manual choice (P1) → tripStyle field (P2) → data signals (P3) → classic fallback (P4)
+
+**Testing:**
+- ✅ 22/22 template selector unit tests passed
+- ✅ TypeScript compilation: 0 errors
+- ✅ Next.js build: SUCCESS (all routes compiled)
+- ⚠️ Integration tests skipped (pre-existing Clerk auth issue in test framework, unrelated to this feature)
+- 📋 Manual testing required: Pricing privacy verification, template auto-selection, multi-format exports
+
+**Files changed:**
+- Schema: `prisma/schema.prisma` (added 2 fields)
+- Migration: `prisma/migrations/20261226_add_itinerary_template_fields.sql` (ready to apply)
+- New modules: 28 files (templates, document generation, tests, docs)
+- Modified: 4 files (schema, 2 API routes, 1 UI component)
+- Dependencies added: `docx@^9.21.0`, `@types/jest@^30.0.0`
+
+**Migration required:**
+```sql
+-- Run this SQL against production database:
+-- File: prisma/migrations/20261226_add_itinerary_template_fields.sql
+ALTER TABLE itineraries ADD COLUMN trip_style VARCHAR(50);
+ALTER TABLE itineraries ADD COLUMN template_id VARCHAR(50);
+CREATE INDEX idx_itineraries_trip_style ON itineraries(trip_style);
+```
+
+**Documentation:**
+- Full implementation report: `docs/itinerary-templates-implementation-report.md`
+- Reference analysis: `docs/itinerary-reference-analysis.md`
+
 

@@ -159,6 +159,10 @@ model Itinerary {
   childrenCount  Int?     @default(0) @map("children_count")
   childrenAges   String?  @map("children_ages") // JSON array of ages
 
+  // Template system fields
+  tripStyle    String?  @map("trip_style") // honeymoon, family, business, school-group, road-trip, visa
+  templateId   String?  @map("template_id") // Manual template choice overrides auto-selection
+
   // Inclusions and Exclusions
   inclusions  String?  // JSON array of inclusion items
   exclusions  String?  // JSON array of exclusion items
@@ -173,6 +177,7 @@ model Itinerary {
   booking Booking?
 
   @@index([companyId])
+  @@index([tripStyle])
   @@map("itineraries")
 }
 
