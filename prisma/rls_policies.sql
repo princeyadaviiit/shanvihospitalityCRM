@@ -20,35 +20,29 @@ RETURNS TEXT AS $$
 $$ LANGUAGE sql SECURITY DEFINER;
 
 -- 1. COMPANIES POLICIES
-DROP POLICY IF EXISTS "Users can view own company" ON companies;
 CREATE POLICY "Users can view own company" ON companies
   FOR SELECT
   USING (id = get_auth_user_company_id());
 
-DROP POLICY IF EXISTS "Admins can update own company" ON companies;
 CREATE POLICY "Admins can update own company" ON companies
   FOR UPDATE
   USING (id = get_auth_user_company_id() AND get_auth_user_role() = 'admin');
 
 -- 2. USERS POLICIES
-DROP POLICY IF EXISTS "Users can view members of own company" ON users;
 CREATE POLICY "Users can view members of own company" ON users
   FOR SELECT
   USING (company_id = get_auth_user_company_id());
 
-DROP POLICY IF EXISTS "Admins can insert users in own company" ON users;
 CREATE POLICY "Admins can insert users in own company" ON users
   FOR INSERT
   WITH CHECK (company_id = get_auth_user_company_id() AND get_auth_user_role() = 'admin');
 
-DROP POLICY IF EXISTS "Admins can update users in own company" ON users;
 CREATE POLICY "Admins can update users in own company" ON users
   FOR UPDATE
   USING (company_id = get_auth_user_company_id() AND get_auth_user_role() = 'admin');
 
 -- 3. LEADS POLICIES
 -- Admin and Accounts can view all company leads. Staff agents can view only assigned leads.
-DROP POLICY IF EXISTS "Tenant-scoped leads select" ON leads;
 CREATE POLICY "Tenant-scoped leads select" ON leads
   FOR SELECT
   USING (
@@ -59,7 +53,6 @@ CREATE POLICY "Tenant-scoped leads select" ON leads
     )
   );
 
-DROP POLICY IF EXISTS "Tenant-scoped leads insert" ON leads;
 CREATE POLICY "Tenant-scoped leads insert" ON leads
   FOR INSERT
   WITH CHECK (
@@ -67,7 +60,6 @@ CREATE POLICY "Tenant-scoped leads insert" ON leads
     AND get_auth_user_role() IN ('admin', 'staff_agent')
   );
 
-DROP POLICY IF EXISTS "Tenant-scoped leads update" ON leads;
 CREATE POLICY "Tenant-scoped leads update" ON leads
   FOR UPDATE
   USING (
@@ -82,12 +74,10 @@ CREATE POLICY "Tenant-scoped leads update" ON leads
   );
 
 -- 4. LEAD NOTES POLICIES
-DROP POLICY IF EXISTS "Tenant-scoped lead notes select" ON lead_notes;
 CREATE POLICY "Tenant-scoped lead notes select" ON lead_notes
   FOR SELECT
   USING (company_id = get_auth_user_company_id());
 
-DROP POLICY IF EXISTS "Tenant-scoped lead notes insert" ON lead_notes;
 CREATE POLICY "Tenant-scoped lead notes insert" ON lead_notes
   FOR INSERT
   WITH CHECK (
@@ -100,7 +90,6 @@ ALTER TABLE itineraries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE itinerary_days ENABLE ROW LEVEL SECURITY;
 ALTER TABLE itinerary_line_items ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Tenant-scoped itineraries select" ON itineraries;
 CREATE POLICY "Tenant-scoped itineraries select" ON itineraries
   FOR SELECT
   USING (
@@ -113,7 +102,6 @@ CREATE POLICY "Tenant-scoped itineraries select" ON itineraries
     )
   );
 
-DROP POLICY IF EXISTS "Tenant-scoped itineraries mutate" ON itineraries;
 CREATE POLICY "Tenant-scoped itineraries mutate" ON itineraries
   FOR ALL
   USING (
@@ -132,12 +120,10 @@ CREATE POLICY "Tenant-scoped itineraries mutate" ON itineraries
 -- 6. BOOKINGS POLICIES
 ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "Tenant-scoped bookings select" ON bookings;
 CREATE POLICY "Tenant-scoped bookings select" ON bookings
   FOR SELECT
   USING (company_id = get_auth_user_company_id());
 
-DROP POLICY IF EXISTS "Tenant-scoped bookings mutate" ON bookings;
 CREATE POLICY "Tenant-scoped bookings mutate" ON bookings
   FOR ALL
   USING (
